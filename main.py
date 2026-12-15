@@ -17,8 +17,9 @@ st.set_page_config(page_title="Heart Disease Risk", page_icon="❤️", layout="
 ui.header()
 
 # keep the doctor's form values when switching between the two screens
-for key in doctor.START:
-    if key in st.session_state:
+# (Streamlit forgets the answers of a screen that is not shown, so they are kept here)
+for key in list(st.session_state):
+    if key in doctor.START or str(key).startswith("p_"):
         st.session_state[key] = st.session_state[key]
 
 who = st.segmented_control("Who is using the app?", ["For patients", "For doctors"],
