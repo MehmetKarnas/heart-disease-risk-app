@@ -22,6 +22,8 @@ START = dict(age=50, sex="Female", height=170, weight=70, smoker="No", family="N
 EXAMPLES = {
     "Low-risk example": dict(START, age=35, cp="Non-anginal pain", trestbps=115, chol=180,
                              thalach=175, height=168, weight=60),
+    "Medium-risk example": dict(START, age=56, sex="Male", smoker="Yes", weight=82,
+                                cp="Atypical angina", trestbps=140, chol=240, thalach=140),
     "High-risk example": dict(START, age=63, sex="Male", smoker="Yes", family="Yes",
                               active="No", weight=94, cp="No chest pain (asymptomatic)",
                               trestbps=160, chol=286, thalach=108, fbs="Yes", exang="Yes",
@@ -40,11 +42,10 @@ def show():
 
     def load_example(name):
         st.session_state.update(EXAMPLES[name])
-        st.session_state["calculate"] = True
 
 
     def yes_no(column, label, key, help=None):
-        column.radio(label, ["No", "Yes"], horizontal=True, key=key, help=help)
+        column.segmented_control(label, ["No", "Yes"], required=True, key=key, help=help)
 
     assessment, what_if, about = st.tabs(["Patient assessment", "What if?", "About the model"])
 
@@ -54,71 +55,70 @@ def show():
 
         with left:
             st.subheader("Patient values")
-            for column, name in zip(st.columns(2), EXAMPLES):
+            for column, name in zip(st.columns(3), EXAMPLES):
                 column.button(name, on_click=load_example, args=(name,), width="stretch")
             st.toggle("Test results are available (ECG, exercise test, imaging)", key="has_tests")
 
-            with st.form("patient"):
+            with st.container():
                 st.markdown("**Patient and lifestyle**")
                 a, b = st.columns(2)
-                a.number_input("Age", 18, 100, key="age")
-                b.selectbox("Sex", ["Female", "Male"], key="sex")
-                a.number_input("Height (cm)", 120, 220, key="height")
-                b.number_input("Weight (kg)", 35, 200, key="weight")
+                a.slider("Age", 18, 100, key="age")
+                b.segmented_control("Sex", ["Female", "Male"], required=True, key="sex")
+                a.slider("Height (cm)", 120, 220, key="height")
+                b.slider("Weight (kg)", 35, 200, key="weight")
                 yes_no(a, "Smoker?", "smoker")
                 yes_no(b, "Family history of early heart disease?", "family",
                        "Father or brother before 55, mother or sister before 65.")
                 yes_no(st, "At least 150 minutes of exercise per week?", "active")
 
                 st.markdown("**Symptoms and measurements**")
-                st.selectbox("Chest pain type", list(CHEST_PAIN), key="cp", help=(
+                st.segmented_control("Chest pain type", list(CHEST_PAIN), required=True, key="cp", help=(
                     "Typical angina: pressure-like pain on effort, relieved by rest. "
                     "Atypical: only some of these features. Non-anginal: unlikely from the heart."))
                 a, b = st.columns(2)
-                a.number_input("Resting systolic blood pressure (mmHg)", 80, 220, key="trestbps",
+                a.slider("Resting systolic blood pressure (mmHg)", 80, 220, key="trestbps",
                                help="The upper blood pressure number, measured at rest.")
-                b.number_input("Total cholesterol (mg/dL)", 100, 600, key="chol")
-                st.number_input("Maximum heart rate in exercise test (bpm)", 60, 220, key="thalach")
+                b.slider("Total cholesterol (mg/dL)", 100, 600, key="chol")
+                st.slider("Maximum heart rate in exercise test (bpm)", 60, 220, key="thalach")
                 a, b = st.columns(2)
                 yes_no(a, "Fasting blood sugar above 120 mg/dL?", "fbs")
                 yes_no(b, "Chest pain during exercise?", "exang")
 
                 if st.session_state.has_tests:
                     st.markdown("**Test results**")
-                    st.selectbox("Resting ECG result", list(ECG), key="restecg")
+                    st.segmented_control("Resting ECG result", list(ECG), required=True, key="restecg")
                     a, b = st.columns(2)
-                    a.number_input("ST depression (mm)", 0.0, 6.5, step=0.1, key="oldpeak",
+                    a.slider("ST depression (mm)", 0.0, 6.5, step=0.1, key="oldpeak",
                                    help="How far the ST segment drops during exercise.")
-                    b.selectbox("Slope of the ST segment", list(SLOPE), key="slope",
+                    b.segmented_control("Slope of the ST segment", list(SLOPE), required=True, key="slope",
                                 help="Shape of the ST segment at peak exercise.")
-                    a.selectbox("Major vessels coloured by fluoroscopy", [0, 1, 2, 3], key="ca")
-                    b.selectbox("Thallium test result", list(THAL), key="thal",
+                    a.segmented_control("Major vessels coloured by fluoroscopy", [0, 1, 2, 3], required=True, key="ca")
+                    b.segmented_control("Thallium test result", list(THAL), required=True, key="thal",
                                 help="Imaging test of blood flow in the heart muscle.")
-                pressed = st.form_submit_button("Calculate risk", type="primary", width="stretch")
 
-        # remember the last calculation, so the result stays on screen
-        if pressed or st.session_state.pop("calculate", False):
-            s = st.session_state
-            level = "detailed" if s.has_tests else "basic"
-            values = {"level": level, "age": s.age, "sex": int(s.sex == "Male"),
-                      "cp": CHEST_PAIN[s.cp], "trestbps": s.trestbps, "chol": s.chol,
-                      "fbs": int(s.fbs == "Yes"), "thalach": s.thalach,
-                      "exang": int(s.exang == "Yes"), "height": s.height, "weight": s.weight,
-                      "smoker": s.smoker == "Yes", "family": s.family == "Yes",
-                      "active": s.active == "Yes"}
-            rows = [("Age", s.age), ("Sex", s.sex), ("Height (cm)", s.height),
-                    ("Weight (kg)", s.weight), ("Smoker", s.smoker), ("Family history", s.family),
-                    ("Regular exercise", s.active), ("Chest pain type", s.cp),
-                    ("Systolic blood pressure", s.trestbps), ("Cholesterol", s.chol),
-                    ("Maximum heart rate", s.thalach), ("Fasting sugar above 120", s.fbs),
-                    ("Exercise chest pain", s.exang)]
-            if level == "detailed":
-                values.update(restecg=ECG[s.restecg], oldpeak=s.oldpeak, slope=SLOPE[s.slope],
-                              ca=s.ca, thal=THAL[s.thal])
-                rows += [("Resting ECG", s.restecg), ("ST depression (mm)", s.oldpeak),
-                         ("ST slope", s.slope), ("Coloured vessels", s.ca), ("Thallium test", s.thal)]
-            s["result"] = (values, rows)
-            s["run"] = s.get("run", 0) + 1     # resets the "What if?" sliders
+
+        # the result is recalculated every time a value changes (no button needed)
+        s = st.session_state
+        level = "detailed" if s.has_tests else "basic"
+        values = {"level": level, "age": s.age, "sex": int(s.sex == "Male"),
+                  "cp": CHEST_PAIN[s.cp], "trestbps": s.trestbps, "chol": s.chol,
+                  "fbs": int(s.fbs == "Yes"), "thalach": s.thalach,
+                  "exang": int(s.exang == "Yes"), "height": s.height, "weight": s.weight,
+                  "smoker": s.smoker == "Yes", "family": s.family == "Yes",
+                  "active": s.active == "Yes"}
+        rows = [("Age", s.age), ("Sex", s.sex), ("Height (cm)", s.height),
+                ("Weight (kg)", s.weight), ("Smoker", s.smoker), ("Family history", s.family),
+                ("Regular exercise", s.active), ("Chest pain type", s.cp),
+                ("Systolic blood pressure", s.trestbps), ("Cholesterol", s.chol),
+                ("Maximum heart rate", s.thalach), ("Fasting sugar above 120", s.fbs),
+                ("Exercise chest pain", s.exang)]
+        if level == "detailed":
+            values.update(restecg=ECG[s.restecg], oldpeak=s.oldpeak, slope=SLOPE[s.slope],
+                          ca=s.ca, thal=THAL[s.thal])
+            rows += [("Resting ECG", s.restecg), ("ST depression (mm)", s.oldpeak),
+                     ("ST slope", s.slope), ("Coloured vessels", s.ca), ("Thallium test", s.thal)]
+        s["result"] = (values, rows)
+
 
         values, rows = st.session_state.get("result", (None, None))
         if values:
@@ -158,17 +158,16 @@ def show():
 
     # ---------------------------------------------------------------- what if
     with what_if:
-        if not values:
-            st.info("First calculate a risk in **Patient assessment**.")
+        if False:
+            pass
         else:
             st.write("Move the sliders to see how the estimate changes if the values change.")
-            run = st.session_state["run"]
             changed = dict(values)
             for key, label, low, high in [
                     ("trestbps", "Systolic blood pressure (mmHg)", 80, 220),
                     ("chol", "Total cholesterol (mg/dL)", 100, 600),
                     ("thalach", "Maximum heart rate (bpm)", 60, 220)]:
-                changed[key] = st.slider(label, low, high, values[key], key=f"{key}_{run}")
+                changed[key] = st.slider(label, low, high, values[key], key=f"{key}_{values[key]}")
             new_risk = predict(model, changed, level)
             a, b = st.columns(2)
             a.metric("Current estimate", f"{risk:.0%}", border=True)
@@ -180,23 +179,55 @@ def show():
 
     # ---------------------------------------------------------------- about
     with about:
-        st.write("**Logistic regression** trained on patients from the Cleveland Clinic "
-                 "(UCI Heart Disease dataset).")
+        st.subheader("What does the model do?")
+        st.write("It is a **logistic regression** model. It learned from 303 real patients "
+                 "of the Cleveland Clinic (UCI Heart Disease dataset) which values often go "
+                 "together with **coronary artery disease** (narrowed heart arteries). For a "
+                 "new patient it gives a probability from 0% to 100%. The doctor makes the "
+                 "decision; the model only supports it.")
+        a, b = st.columns(2)
+        a.info("**Initial assessment** uses values a doctor can get quickly: age, sex, "
+               "chest pain type, blood pressure, cholesterol, blood sugar, maximum heart rate "
+               "and chest pain during exercise.")
+        b.info("**Detailed assessment** also uses the test results: resting ECG, "
+               "ST depression and slope, coloured vessels and the thallium test.")
+
+        st.subheader("How good is it?")
+        st.write("We tested each model on patients it had not seen during training "
+                 "(5-fold cross-validation).")
+        explain_text = {
+            "Accuracy": "out of 100 patients, about {n} are classified correctly",
+            "Sensitivity": "out of 100 patients who really have the disease, it finds about {n}",
+            "ROC AUC": "how well it separates sick and healthy patients "
+                       "(0.5 = coin toss, 1.0 = perfect)"}
         for level, (_, scores) in models.items():
-            st.subheader(LEVEL_NAMES[level])
+            st.markdown(f"**{LEVEL_NAMES[level]}** ({scores['patients']} patients)")
             for column, name in zip(st.columns(3), ["Accuracy", "Sensitivity", "ROC AUC"]):
                 column.metric(name, f"{scores[name]:.2f}", border=True)
-            st.caption(f"{scores['patients']} patients, 5-fold cross-validation.")
-            st.table(scores["matrix"])
+                column.caption(explain_text[name].format(n=round(scores[name] * 100)))
+            with st.expander("Show correct and wrong predictions"):
+                st.table(scores["matrix"])
+                st.caption("A patient who is 'Actually disease' but 'Predicted healthy' is a "
+                           "missed case. This is the most dangerous error, so sensitivity "
+                           "matters most here.")
 
         other = test_on_other_hospital(models["basic"][0])
         if other:
             count, scores = other
-            st.subheader("Test on another hospital (Hungary)")
-            st.write(f"The initial model, trained only in Cleveland, tried on {count} patients "
-                     "it had never seen:")
+            st.subheader("Does it work in another hospital?")
+            st.write(f"We tried the initial model on **{count} patients from Hungary**. "
+                     "The model never saw these patients and they come from a different "
+                     "hospital. The results stay close, so the model is not only memorising "
+                     "Cleveland.")
             for column, name in zip(st.columns(3), ["Accuracy", "Sensitivity", "ROC AUC"]):
                 column.metric(name, f"{scores[name]:.2f}", border=True)
-        st.write("**Limits:** the data is small and from the 1980s, and these patients were "
-                 "already under cardiac investigation. The percentage does not apply directly "
-                 "to the general population. Lifestyle answers do not change the percentage.")
+
+        st.subheader("Limits")
+        st.markdown(
+            "- The data is small and from the 1980s.\n"
+            "- These patients were already being examined for heart problems, so the "
+            "percentage does not apply directly to the general public. That is why the "
+            "patient screen gives advice and no percentage.\n"
+            "- Smoking, weight, family history and exercise are not in the dataset. They "
+            "appear in *Conditions to check* but do not change the percentage.\n"
+            "- It is a support tool. It does not diagnose.")

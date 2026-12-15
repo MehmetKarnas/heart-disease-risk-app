@@ -48,6 +48,8 @@ def assess(a):
                "If you have symptoms, ask a doctor first.")
 
     unknown = [n for n in ("pressure", "cholesterol", "diabetes") if a[n] == UNSURE]
+    if a.get("family_unsure"):
+        tips.append("Ask your family whether heart disease runs in the family.")
     if unknown:
         names = {"pressure": "blood pressure", "cholesterol": "cholesterol",
                  "diabetes": "blood sugar"}
@@ -62,67 +64,121 @@ def assess(a):
     return level, symptoms, factors, tips
 
 
+URGENT = ["Chest pain or pressure at rest, or lasting more than a few minutes",
+          "Pain spreading to the arm, jaw or back, with sweating or nausea",
+          "Severe shortness of breath, or you have just fainted"]
+RECENT = {"pain_effort": "Chest pain when walking fast or climbing",
+          "breath": "Short of breath in light activity",
+          "faint": "Fainted or nearly fainted",
+          "palpitations": "Irregular or very fast heartbeat",
+          "swelling": "Swollen ankles or legs"}
+
+
+def choice(label, options, key, default, help=None):
+    """One tap on a button chooses the answer."""
+    return st.segmented_control(label, options, default=default, required=True,
+                                key=key, help=help)
+
+
 def show():
-    st.subheader("Are you having any of these right now?")
-    urgent = [
-        st.checkbox("Chest pain or pressure at rest, or lasting more than a few minutes"),
-        st.checkbox("Pain spreading to the arm, jaw or back, with sweating or nausea"),
-        st.checkbox("Severe shortness of breath, or you have just fainted"),
-    ]
-    if any(urgent):
-        st.warning("**It is best to get checked now.** Stay calm, stop what you are doing "
-                   "and sit down. These symptoms can be related to the heart, so call 112 "
-                   "and they will guide you.")
+    left, right = st.columns([3, 2], gap="large")
 
-    with st.form("patient_form"):
-        st.subheader("In the last few weeks")
-        a, b = st.columns(2)
-        answers = {
-            "pain_effort": a.checkbox("Chest pain or pressure when walking fast or climbing"),
-            "breath": b.checkbox("Short of breath during light activity"),
-            "faint": a.checkbox("Fainted or nearly fainted"),
-            "palpitations": b.checkbox("Irregular or very fast heartbeat"),
-            "swelling": a.checkbox("Swollen ankles or legs"),
-        }
-        st.subheader("About you")
-        a, b = st.columns(2)
-        answers["age"] = a.number_input("Your age", 18, 100, 40)
-        answers["sex"] = b.selectbox("Your sex", ["Female", "Male"])
-        answers["height"] = a.number_input("Your height (cm)", 120, 220, 170)
-        answers["weight"] = b.number_input("Your weight (kg)", 35, 200, 70)
-        answers["pressure"] = a.selectbox("Your blood pressure", [UNSURE, "Normal", "High"],
-                                          help="High means 140/90 or more.")
-        answers["cholesterol"] = b.selectbox("Your cholesterol", [UNSURE, "Normal", "High"])
-        answers["diabetes"] = a.selectbox("Do you have diabetes?", [UNSURE, "No", "Yes"])
-        answers["smoker"] = b.radio("Do you smoke?", ["No", "Yes"], horizontal=True) == "Yes"
-        answers["family"] = a.radio("Early heart disease in your close family?",
-                                    ["No", "Yes"], horizontal=True) == "Yes"
-        answers["active"] = b.radio("Do you exercise about 150 minutes a week?",
-                                    ["No", "Yes"], index=1, horizontal=True) == "Yes"
-        pressed = st.form_submit_button("See my result", type="primary", width="stretch")
+    with left:
+        card = st.container(border=True, key="card_1")
+        with card:
+            st.subheader("1. Right now")
+            urgent = st.pills("Are you having any of these right now? (tap all that apply)",
+                              URGENT, selection_mode="multi", key="p_urgent") or []
 
-    if pressed:
-        st.session_state["patient_answers"] = answers
-    answers = st.session_state.get("patient_answers")
-    if not answers:
-        return
+        card = st.container(border=True, key="card_2")
+        with card:
+            st.subheader("2. In the last few weeks")
+            recent = st.pills("Have you noticed any of these? (tap all that apply)",
+                              list(RECENT.values()), selection_mode="multi", key="p_recent") or []
 
+        card = st.container(border=True, key="card_3")
+        with card:
+            st.subheader("3. About you")
+            a, b = st.columns(2)
+            with a:
+                age = st.slider("Your age", 18, 100, 40, key="p_age")
+                height = st.slider("Your height (cm)", 120, 220, 170, key="p_height")
+            with b:
+                sex = choice("Your sex", ["Female", "Male"], "p_sex", "Female")
+                weight = st.slider("Your weight (kg)", 35, 200, 70, key="p_weight")
+
+        card = st.container(border=True, key="card_4")
+        with card:
+            st.subheader("4. Your health")
+            pressure = choice("Your blood pressure", [UNSURE, "Normal", "High"], "p_pressure",
+                              UNSURE, help="High means 140/90 or more.")
+            cholesterol = choice("Your cholesterol", [UNSURE, "Normal", "High"], "p_chol", UNSURE,
+                                 help="Total cholesterol: under 200 mg/dL is desirable, 200-239 is "
+                                      "borderline, 240 mg/dL or more is high. Choose High if a "
+                                      "doctor told you that your cholesterol is high.")
+            diabetes = choice("Do you have diabetes?", [UNSURE, "No", "Yes"], "p_diabetes", UNSURE,
+                              help="Choose Yes if a doctor told you that you have diabetes or "
+                                   "high blood sugar.")
+            family = choice("Does heart disease run in your family?", [UNSURE, "No", "Yes"],
+                            "p_family", UNSURE,
+                            help="Yes if a parent, brother or sister had a heart attack or heart "
+                                 "disease at a young age (a man before 55, a woman before 65), or "
+                                 "if an inherited heart condition runs in your family, such as "
+                                 "very high cholesterol from birth.")
+
+        card = st.container(border=True, key="card_5")
+        with card:
+            st.subheader("5. Your habits")
+            a, c = st.columns(2)
+            with a:
+                smoker = choice("Do you smoke?", ["No", "Yes"], "p_smoker", "No")
+            with c:
+                active = choice("Exercise about 150 minutes a week?", ["No", "Yes"],
+                                "p_active", "Yes")
+
+    answers = {key: text in recent for key, text in RECENT.items()}
+    answers.update(age=age, sex=sex, height=height, weight=weight, pressure=pressure,
+                   cholesterol=cholesterol, diabetes=diabetes, smoker=smoker == "Yes",
+                   family=family == "Yes", family_unsure=family == UNSURE, active=active == "Yes")
     level, symptoms, factors, tips = assess(answers)
-    st.subheader("Your result")
-    if level == "soon":
-        st.error("**See a doctor soon.** You reported symptoms that should be examined: "
-                 + "; ".join(symptoms).lower() + ".")
-    elif level == "checkup":
-        st.warning("**Book a check-up.** You reported no warning symptoms, but a check-up "
-                   "is a good idea for you.")
-    else:
-        st.success("**No urgent warning signs in your answers.** Keep your healthy habits. "
-                   "If you feel unwell, see a doctor.")
+    if urgent:
+        level = "urgent"          # an urgent sign is never answered with a calm result
 
-    st.write(f"**Risk factors: {len(factors)} of 8**"
-             + (f" ({', '.join(factors)})" if factors else ""))
-    st.progress(len(factors) / 8)
-    if tips:
-        st.subheader("What you can do")
-        st.markdown("\n".join(f"- {tip}" for tip in tips))
-    st.caption("This is general information, not a diagnosis. It cannot rule out heart disease.")
+    with right:
+        st.html('<span class="result-anchor"></span>')
+        right = st.container(border=True, key="card_result")
+    with right:
+        st.subheader("Your result")
+        if level == "urgent":
+            ui.result_box("red", "Please get medical help quickly",
+                          "You tapped a warning sign that can be related to the heart. Stop "
+                          "what you are doing, sit down and rest, and tell someone near you. "
+                          "Go to a doctor or an emergency department today. If the pain is "
+                          "severe, gets worse or does not pass within a few minutes, "
+                          "call 112.")
+        elif level == "soon":
+            ui.result_box("red", "See a doctor soon",
+                          "You reported symptoms that should be examined: "
+                          + "; ".join(symptoms).lower() + ".")
+        elif level == "checkup":
+            if len(factors) >= 2:
+                why = f"you have {len(factors)} risk factors"
+            else:
+                why = ("your age is 40 or more and your blood pressure, cholesterol or "
+                       "blood sugar is not known yet")
+            ui.result_box("amber", "Book a check-up",
+                          f"No warning symptoms, but a check-up is a good idea because {why}.")
+        else:
+            ui.result_box("green", "No urgent warning signs",
+                          "Keep your healthy habits. If you feel unwell, see a doctor.")
+
+        st.markdown(f"**Risk factors: {len(factors)} of 8**")
+        st.progress(len(factors) / 8)
+        if factors:
+            ui.chips(factors)
+        st.caption(f"Body mass index: {weight / (height / 100) ** 2:.1f}")
+        if tips:
+            st.markdown("**What you can do**")
+            st.markdown("\n".join(f"- {tip}" for tip in tips))
+        st.caption("This is general information, not a diagnosis. "
+                   "It cannot rule out heart disease.")

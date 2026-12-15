@@ -10,14 +10,30 @@ CSS = """
 <style>
 .block-container {max-width: 1120px; padding-top: 2.2rem;}
 header[data-testid="stHeader"] {background: transparent;}
-.hero {border: 1px solid #F1C9C9; border-radius: 14px; padding: 22px 28px 8px;
-  background-color: #FFF9F8;
-  background-image: linear-gradient(#F7DCDA 1px, transparent 1px),
-                    linear-gradient(90deg, #F7DCDA 1px, transparent 1px);
-  background-size: 20px 20px;}
-.hero h1 {margin: 0; padding: 0; font-size: 2.1rem; color: #14263F;}
-.hero p {margin: 4px 0 0; color: #5C6B80;}
-.hero img {display: block; width: 100%; height: 62px;}
+.stApp {background: radial-gradient(1200px 500px at 10% -10%, #FBE3E7 0%, transparent 60%),
+  radial-gradient(900px 500px at 100% 0%, #E3ECF8 0%, transparent 55%), #F2F5F9;}
+div[class*="st-key-card"] {background: #FFFFFF; border-radius: 16px !important;
+  border-color: #E3E8EF !important; box-shadow: 0 4px 18px rgba(20,38,63,.06);
+  padding: 6px 10px 10px;}
+div[data-testid="stMetric"], div[data-testid="stExpander"] details {background: #FFFFFF;}
+.hero {border-radius: 18px; padding: 26px 30px 10px; overflow: hidden; position: relative;
+  background-color: #0F1D33;
+  background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(135deg, #0F1D33 0%, #1C2F50 100%);
+  background-size: 22px 22px, 22px 22px, 100% 100%;
+  box-shadow: 0 10px 30px rgba(15,29,51,.25);}
+.hero .top {display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;}
+.hero h1 {margin: 0; padding: 0; font-size: 2.1rem; color: #FFFFFF;}
+.hero p {margin: 6px 0 0; color: #B9C6DA;}
+.hero .bpm {display: flex; align-items: baseline; gap: 8px; color: #FF6B81;
+  font-weight: 700; font-size: 1.7rem; white-space: nowrap;}
+.hero .bpm small {font-size: .8rem; color: #B9C6DA; font-weight: 600;}
+.hero .bpm .heart {display: inline-block; animation: beat 1.2s ease-in-out infinite;}
+@keyframes beat {0%,100% {transform: scale(1);} 12% {transform: scale(1.25);}
+  24% {transform: scale(1);} 36% {transform: scale(1.15);}}
+@media (prefers-reduced-motion: reduce) {.hero .bpm .heart {animation: none;}}
+.hero img {display: block; width: 100%; height: 90px; margin-top: 6px;}
 .gauge {text-align: center;}
 .gauge img {width: 100%; max-width: 330px;}
 .band {font-size: 1.25rem; font-weight: 700; margin-top: -4px;}
@@ -26,6 +42,18 @@ header[data-testid="stHeader"] {background: transparent;}
 .cards {display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px;}
 .card b {display: block;}
 .card span {display: block; font-size: .9rem; color: #5C6B80;}
+div[data-testid="stButtonGroup"] > div:last-child{flex-wrap:wrap !important;overflow:visible !important;row-gap:.4rem;}
+button[kind="segmented_control"], button[kind="segmented_controlActive"],
+button[kind="pills"], button[kind="pillsActive"] {font-size: 1rem; padding: .5rem 1.1rem;}
+div[data-testid="stColumn"]:has(.result-anchor) {position: sticky; top: 1rem;
+  align-self: flex-start;}
+.rbox {border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; color: #14263F;}
+.rbox b {display: block; font-size: 1.35rem; margin-bottom: 4px;}
+.rbox.red {background: #FDECEC; border: 2px solid #C8102E;}
+.rbox.amber {background: #FFF4DE; border: 2px solid #B7791F;}
+.rbox.green {background: #E6F5EE; border: 2px solid #1E7F5C;}
+.chip {display: inline-block; background: #F2F5F8; border: 1px solid #C9D3DE;
+  border-radius: 999px; padding: 3px 12px; margin: 0 6px 6px 0; font-size: .9rem;}
 .row {display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center;
   margin: 5px 0; font-size: .9rem; color: #14263F;}
 .track {position: relative; height: 14px; background: #F2F5F8; border-radius: 3px;}
@@ -42,15 +70,40 @@ def _image(svg, alt):
     return f'<img src="data:image/svg+xml;base64,{data}" alt="{alt}">'
 
 
+def _beats(count, width):
+    """A realistic heartbeat: P wave, QRS spike and T wave, repeated."""
+    path, x, y = "M0 60", 0, 60
+    for _ in range(count):
+        path += (f" L{x+28} {y} Q{x+36} {y-9} {x+44} {y} L{x+54} {y} L{x+58} {y+7}"
+                 f" L{x+64} {y-48} L{x+71} {y+18} L{x+76} {y} L{x+96} {y}"
+                 f" Q{x+110} {y-17} {x+124} {y} L{x+width} {y}")
+        x += width
+    return path
+
+
 def header():
-    beat = "l30 0 l8 -7 l8 7 l14 0 l6 8 l9 -38 l10 50 l8 -20 l18 0 q12 -18 24 0 l45 0 "
-    trace = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 62" '
-             f'preserveAspectRatio="none"><path d="M0 40 {beat * 5}" fill="none" '
-             f'stroke="{RED}" stroke-width="2"/></svg>')
+    path = _beats(5, 180)
+    trace = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 90"
+preserveAspectRatio="none"><defs><filter id="g" x="-5%" y="-50%" width="110%" height="200%">
+<feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/>
+<feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#FF4D6D" stop-opacity=".2"/>
+<stop offset=".85" stop-color="#FF4D6D"/><stop offset="1" stop-color="#FFC2CC"/></linearGradient></defs>
+<style>.live{{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 5s linear infinite}}
+@keyframes draw{{to{{stroke-dashoffset:0}}}}
+@media (prefers-reduced-motion: reduce){{.live{{animation:none;stroke-dashoffset:0}}}}</style>
+<path d="{path}" fill="none" stroke="#FF4D6D" stroke-opacity=".18" stroke-width="2"/>
+<path class="live" pathLength="1000" d="{path}" fill="none" stroke="url(#fade)"
+stroke-width="2.6" stroke-linejoin="round" filter="url(#g)"/></svg>"""
     st.html(CSS + f"""
 <div class="hero">
-  <h1>Heart Disease Risk Assessment</h1>
-  <p>Clinical decision support prototype. For patients and doctors. It does not diagnose.</p>
+  <div class="top">
+    <div>
+      <h1>Heart Disease Risk Assessment</h1>
+      <p>Clinical decision support prototype for patients and doctors. It does not diagnose.</p>
+    </div>
+    <div class="bpm"><span class="heart">&#10084;</span><span>72 <small>bpm</small></span></div>
+  </div>
   {_image(trace, "")}
 </div>""")
 
@@ -108,3 +161,11 @@ def factor_bars(effects):
         rows += (f'<div class="row"><span>{name}</span><div class="track">'
                  f'<i style="left:{left}%;width:{width}%;background:{colour}"></i></div></div>')
     st.html(rows)
+
+
+def result_box(colour, title, text):
+    st.html(f'<div class="rbox {colour}"><b>{title}</b>{text}</div>')
+
+
+def chips(names):
+    st.html("".join(f'<span class="chip">{name}</span>' for name in names))
